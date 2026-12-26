@@ -1,0 +1,24 @@
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies / build
+node_modules/
+dist/
+build/
+coverage/
+
+# Logs / OS / editor
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Terraform / K8s local (infra repo separate, but safe here)
+.terraform/
+*.tfstate
+*.tfstate.*
+kubeconfig*
