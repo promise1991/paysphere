@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('./db');
 const app = express();
+app.use('/api/funding', require('./funding'));
 app.use(express.json());
 const PORT = process.env.TRANSACTION_PORT || 3003;
 
