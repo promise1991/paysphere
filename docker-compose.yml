@@ -24,5 +24,55 @@ services:
     ports:
       - "5672:5672"
       - "15672:15672"
+  auth-service:
+    build: ./services/auth-service
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://paysphere:${POSTGRES_PASSWORD}@postgres:5432/paysphere
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+  wallet-service:
+    build: ./services/wallet-service
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://paysphere:${POSTGRES_PASSWORD}@postgres:5432/paysphere
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+  transaction-service:
+    build: ./services/transaction-service
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://paysphere:${POSTGRES_PASSWORD}@postgres:5432/paysphere
+      RABBITMQ_URL: amqp://rabbitmq:5672
+      FRONTEND_URL: http://localhost:8080
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_started }
+    restart: unless-stopped
+  notification-service:
+    build: ./services/notification-service
+    env_file: .env
+    environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
+    depends_on: [rabbitmq]
+    restart: unless-stopped
+  api-gateway:
+    build: ./services/api-gateway
+    env_file: .env
+    environment:
+      AUTH_URL: http://auth-service:3001
+      WALLET_URL: http://wallet-service:3002
+      TRANSACTION_URL: http://transaction-service:3003
+    ports: ["3000:3000"]
+    depends_on: [auth-service, wallet-service, transaction-service]
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [api-gateway]
+    restart: unless-stopped
+
 volumes:
   pgdata:
