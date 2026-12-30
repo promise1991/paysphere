@@ -27,3 +27,15 @@ services:
 resources:
   requests: { cpu: 50m, memory: 64Mi }
   limits: { cpu: 250m, memory: 256Mi }
+
+postgres:
+  storageClassName: ""
+  storage: 5Gi
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  cpuUtilization: 70
+externalSecrets:
+  enabled: false
+  secretStoreName: aws-secrets-manager

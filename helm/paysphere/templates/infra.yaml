@@ -14,8 +14,11 @@ metadata:
   labels: {{- include "paysphere.labels" . | nindent 4 }}
 spec:
   accessModes: [ReadWriteOnce]
+  {{- with .Values.postgres.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
   resources:
-    requests: { storage: 1Gi }
+    requests: { storage: {{ .Values.postgres.storage }} }
 ---
 apiVersion: apps/v1
 kind: Deployment
