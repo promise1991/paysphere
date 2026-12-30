@@ -2,6 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('./db');
+const { publish } = require('./notify');
 const router = express.Router();
 const err = (res, s, c, m) => res.status(s).json({ error: { code: c, message: m } });
 
@@ -29,6 +30,7 @@ async function creditOnce(reference) {
       [tx.rows[0].id, tx.rows[0].receiver_wallet_id, tx.rows[0].amount_kobo]);
     await client.query("UPDATE transactions SET status='completed' WHERE id=$1", [tx.rows[0].id]);
     await client.query('COMMIT');
+    publish('funding.completed', `Funding ${reference} of ${tx.rows[0].amount_kobo} kobo credited`);
     return 'credited';
   } catch (e) { try { await client.query('ROLLBACK'); } catch {} throw e; }
   finally { client.release(); }
