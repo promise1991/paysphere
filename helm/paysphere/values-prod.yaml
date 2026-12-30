@@ -1,0 +1,8 @@
+image:
+  repositoryPrefix: 067079290351.dkr.ecr.eu-north-1.amazonaws.com/paysphere
+  pullPolicy: Always
+ingress:
+  host: paysphere.promiseopah.name.ng
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: 500m, memory: 512Mi }
