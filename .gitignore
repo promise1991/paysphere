@@ -22,3 +22,4 @@ coverage/
 *.tfstate
 *.tfstate.*
 kubeconfig*
+.vite/
