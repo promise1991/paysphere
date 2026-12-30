@@ -3,6 +3,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('./db');
+const { publish } = require('./notify');
 const app = express();
 app.use('/api/funding', require('./funding'));
 app.use(express.json());
@@ -76,6 +77,7 @@ app.post('/api/transfers', requireAuth, async (req, res) => {
       [idemKey, req.user.sub, requestHash, tx.rows[0].id]);
     const bal = await client.query('SELECT balance_kobo FROM wallets WHERE id=$1', [senderId]);
     await client.query('COMMIT');
+    publish('transfer.completed', `Transfer ${reference} of ${amountKobo} kobo completed`);
     res.status(201).json({
       transaction: { id: tx.rows[0].id, reference, amountKobo, status: 'completed', createdAt: tx.rows[0].created_at },
       wallet: { balanceKobo: Number(bal.rows[0].balance_kobo) } });
