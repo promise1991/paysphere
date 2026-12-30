@@ -64,7 +64,8 @@ router.post('/initialize', requireAuth, async (req, res) => {
   const r = await fetch('https://api.paystack.co/transaction/initialize', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: u.rows[0].email, amount: amountKobo, reference }) });
+    body: JSON.stringify({ email: u.rows[0].email, amount: amountKobo, reference,
+      callback_url: (process.env.FRONTEND_URL || 'http://localhost:5173') + '/dashboard' }) });
   const data = await r.json();
   if (!data.status) {
     await pool.query("UPDATE transactions SET status='failed' WHERE reference=$1", [reference]);
