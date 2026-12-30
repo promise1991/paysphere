@@ -6,6 +6,9 @@ secretName: paysphere-secrets
 ingress:
   enabled: true
   host: paysphere.local
+  tls:
+    enabled: false
+    clusterIssuer: letsencrypt-prod
 services:
   - name: auth-service
     port: 3001
