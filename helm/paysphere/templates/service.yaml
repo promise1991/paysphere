@@ -1,0 +1,16 @@
+{{- range .Values.services }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "paysphere.labels" $ | nindent 4 }}
+    app: {{ .name }}
+spec:
+  type: ClusterIP
+  selector: { app: {{ .name }} }
+  ports:
+    - port: {{ .port }}
+      targetPort: {{ .port }}
+{{- end }}
