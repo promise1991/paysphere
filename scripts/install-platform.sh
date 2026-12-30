@@ -10,12 +10,17 @@ helm repo add external-secrets https://charts.external-secrets.io
 helm repo add vmware-tanzu https://vmware-tanzu.github.io/helm-charts
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo add grafana https://grafana.github.io/helm-charts
+helm repo add jetstack https://charts.jetstack.io
 helm repo update
 
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
   --set controller.service.type=LoadBalancer \
   --set-string controller.service.annotations."service\.beta\.kubernetes\.io/aws-load-balancer-type"=nlb \
   --wait --timeout 5m
+
+helm upgrade --install cert-manager jetstack/cert-manager -n cert-manager --create-namespace \
+  --set crds.enabled=true --wait --timeout 5m
+kubectl apply -f k8s/platform/cluster-issuer.yaml
 
 helm upgrade --install metrics-server metrics-server/metrics-server -n kube-system --wait
 

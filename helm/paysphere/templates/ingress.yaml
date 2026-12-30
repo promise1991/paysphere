@@ -4,8 +4,17 @@ kind: Ingress
 metadata:
   name: paysphere
   labels: {{- include "paysphere.labels" . | nindent 4 }}
+  {{- if .Values.ingress.tls.enabled }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.tls.clusterIssuer }}
+  {{- end }}
 spec:
   ingressClassName: nginx
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.ingress.host }}]
+      secretName: paysphere-tls
+  {{- end }}
   rules:
     - host: {{ .Values.ingress.host }}
       http:
