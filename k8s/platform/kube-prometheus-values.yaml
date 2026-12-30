@@ -1,0 +1,43 @@
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    additionalScrapeConfigs:
+      - job_name: paysphere-services
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: { names: [payspherens] }
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: app
+grafana:
+  adminPassword: paysphere-admin
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 250m, memory: 256Mi }
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      url: http://loki:3100
+      access: proxy
+alertmanager:
+  enabled: true
+additionalPrometheusRulesMap:
+  paysphere:
+    groups:
+      - name: paysphere
+        rules:
+          - alert: HighCpuUsage
+            expr: sum(rate(container_cpu_usage_seconds_total{namespace="payspherens"})) by (pod) / sum(kube_pod_container_resource_limits{namespace="payspherens",resource="cpu"}) by (pod) > 0.8
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "Pod {{ $labels.pod }} CPU above 80% of limit"
+          - alert: PodCrashLooping
+            expr: rate(kube_pod_container_status_restarts_total{namespace="payspherens"}) > 0
+            for: 5m
+            labels: { severity: critical }
+            annotations:
+              summary: "Pod {{ $labels.pod }} restarting"

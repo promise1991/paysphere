@@ -45,14 +45,8 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
       - name: Kubeconfig
         run: aws eks update-kubeconfig --name paysphere-eks --region $AWS_REGION
-      - name: Sync secret from Secrets Manager
-        run: |
-          kubectl create namespace payspherens --dry-run=client -o yaml | kubectl apply -f -
-          aws secretsmanager get-secret-value --secret-id paysphere/production --query SecretString --output text > /tmp/secret.json
-          kubectl create secret generic paysphere-secrets -n payspherens \
-            --from-env-file=<(python3 -c "import json; [print(f'{k}={v}') for k,v in json.load(open('/tmp/secret.json')).items()]") \
-            --dry-run=client -o yaml | kubectl apply -f -
-          rm -f /tmp/secret.json
+      - name: Ensure namespace
+        run: kubectl create namespace payspherens --dry-run=client -o yaml | kubectl apply -f -
       - name: Helm deploy
         run: |
           helm upgrade --install paysphere helm/paysphere -n payspherens \
