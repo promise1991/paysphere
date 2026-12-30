@@ -49,4 +49,69 @@ app.get('/api/wallet/transactions', requireAuth, async (req, res) => {
   res.json({ transactions, total: total.rows[0].c, page });
 });
 
+
+function requireAdmin(req, res, next) {
+  if (req.user.role !== 'admin')
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Admin only' } });
+  next();
+}
+
+app.get('/api/admin/overview', requireAuth, requireAdmin, async (req, res) => {
+  const r = await pool.query(`
+    SELECT (SELECT COUNT(*)::int FROM users) AS total_users,
+           (SELECT COUNT(*)::int FROM wallets) AS total_wallets,
+           (SELECT COALESCE(SUM(balance_kobo),0)::bigint FROM wallets) AS total_balance,
+           (SELECT COUNT(*)::int FROM transactions WHERE created_at::date=CURRENT_DATE) AS tx_today,
+           (SELECT COUNT(*)::int FROM transactions WHERE created_at::date=CURRENT_DATE AND status='failed') AS failed_today`);
+  const o = r.rows[0];
+  res.json({ totalUsers: o.total_users, totalWallets: o.total_wallets,
+    totalBalanceKobo: Number(o.total_balance), transactionsToday: o.tx_today, failedToday: o.failed_today });
+});
+
+app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+  const search = req.query.search || '';
+  const r = await pool.query(
+    `SELECT u.id,u.name,u.email,u.role,u.created_at,w.id AS wallet_id,w.status,w.balance_kobo
+     FROM users u JOIN wallets w ON w.user_id=u.id
+     WHERE u.email ILIKE $1 OR u.name ILIKE $1 ORDER BY u.created_at DESC LIMIT 50`,
+    ['%' + search + '%']);
+  res.json({ users: r.rows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role,
+    walletId: u.wallet_id, walletStatus: u.status, balanceKobo: Number(u.balance_kobo), createdAt: u.created_at })),
+    total: r.rows.length });
+});
+
+app.get('/api/admin/transactions', requireAuth, requireAdmin, async (req, res) => {
+  const r = await pool.query(
+    `SELECT id,reference,type,amount_kobo,status,created_at FROM transactions
+     ORDER BY created_at DESC LIMIT 50`);
+  res.json({ transactions: r.rows.map(t => ({ id: t.id, reference: t.reference, type: t.type,
+    amountKobo: Number(t.amount_kobo), status: t.status, createdAt: t.created_at })), total: r.rows.length });
+});
+
+app.get('/api/admin/ledger/audit', requireAuth, requireAdmin, async (req, res) => {
+  const r = await pool.query(
+    `SELECT direction, COALESCE(SUM(amount_kobo),0)::bigint AS total
+     FROM ledger_entries GROUP BY direction`);
+  const debit = Number((r.rows.find(x => x.direction === 'debit') || {}).total || 0);
+  const credit = Number((r.rows.find(x => x.direction === 'credit') || {}).total || 0);
+  // Funding credits are external money in, so credit = debit + total funded
+  const funded = await pool.query(
+    "SELECT COALESCE(SUM(amount_kobo),0)::bigint AS total FROM transactions WHERE type='fund' AND status='completed'");
+  const totalFunded = Number(funded.rows[0].total);
+  res.json({ totalDebitsKobo: debit, totalCreditsKobo: credit, totalFundedKobo: totalFunded,
+    balanced: credit === debit + totalFunded });
+});
+
+async function setWalletStatus(req, res, status) {
+  if (!req.body || !req.body.reason)
+    return res.status(400).json({ error: { code: 'VALIDATION', message: 'reason required' } });
+  const r = await pool.query(
+    'UPDATE wallets SET status=$1 WHERE id=$2 RETURNING id,status,balance_kobo', [status, req.params.walletId]);
+  if (!r.rows[0]) return res.status(404).json({ error: { code: 'WALLET_NOT_FOUND', message: 'Wallet not found' } });
+  console.log(`admin ${req.user.sub} ${status} wallet ${req.params.walletId}: ${req.body.reason}`);
+  res.json({ wallet: { id: r.rows[0].id, status: r.rows[0].status, balanceKobo: Number(r.rows[0].balance_kobo) } });
+}
+app.post('/api/admin/wallets/:walletId/freeze', requireAuth, requireAdmin, (req, res) => setWalletStatus(req, res, 'frozen'));
+app.post('/api/admin/wallets/:walletId/unfreeze', requireAuth, requireAdmin, (req, res) => setWalletStatus(req, res, 'active'));
+
 app.listen(PORT, () => console.log(`wallet-service listening on ${PORT}`));
