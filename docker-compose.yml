@@ -70,7 +70,7 @@ services:
     restart: unless-stopped
   frontend:
     build: ./frontend
-    ports: ["8080:80"]
+    ports: ["8080:8080"]
     depends_on: [api-gateway]
     restart: unless-stopped
 
