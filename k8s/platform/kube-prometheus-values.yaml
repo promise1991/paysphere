@@ -24,6 +24,19 @@ grafana:
       access: proxy
 alertmanager:
   enabled: true
+  config:
+    route:
+      receiver: default
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      repeat_interval: 4h
+      routes:
+        - matchers: [severity="critical"]
+          receiver: critical
+          repeat_interval: 1h
+    receivers:
+      - name: default
+      - name: critical
 additionalPrometheusRulesMap:
   paysphere:
     groups:
@@ -41,3 +54,17 @@ additionalPrometheusRulesMap:
             labels: { severity: critical }
             annotations:
               summary: "Pod {{ $labels.pod }} restarting"
+          - alert: UptimeProbeFailed
+            expr: probe_success{job=~".*blackbox.*"} == 0
+            for: 2m
+            labels: { severity: critical }
+            annotations:
+              summary: "PaySphere uptime probe failing"
+          - record: paysphere:availability:ratio5m
+            expr: avg_over_time(probe_success{job=~".*blackbox.*"})
+          - alert: SloBurnRateHigh
+            expr: paysphere:availability:ratio5m < 0.995
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "Availability below 99.5% SLO"
