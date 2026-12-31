@@ -66,6 +66,8 @@ spec:
   egress:
     - to: [{ podSelector: { matchLabels: { app: postgres } } }]
       ports: [{ port: 5432 }]
+    - to: [{ ipBlock: { cidr: 10.20.0.0/16 } }]
+      ports: [{ port: 5432 }]
     - to: [{ podSelector: { matchLabels: { app: rabbitmq } } }]
       ports: [{ port: 5672 }]
     - to: [{ podSelector: { matchLabels: { app: redis } } }]

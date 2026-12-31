@@ -1,0 +1,43 @@
+{{- if not .Values.postgres.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: paysphere-migrate-{{ .Release.Revision }}
+  labels: {{- include "paysphere.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: liquibase
+          image: liquibase/liquibase:4.29
+          command: ["sh", "-c"]
+          args:
+            - |
+              rest=${DATABASE_URL#postgresql://}
+              creds=${rest%%@*}
+              hostdb=${rest#*@}
+              export LIQUIBASE_COMMAND_USERNAME=${creds%%:*}
+              export LIQUIBASE_COMMAND_PASSWORD=${creds#*:}
+              liquibase --url="jdbc:postgresql://${hostdb}" --changeLogFile=/liquibase/changelog/changelog.yaml update
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.secretName }}, key: DATABASE_URL }
+          securityContext:
+            {{- include "paysphere.securityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: schema, mountPath: /liquibase/changelog }
+      volumes:
+        - name: schema
+          configMap: { name: paysphere-schema }
+{{- end }}

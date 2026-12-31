@@ -11,6 +11,7 @@ helm repo add vmware-tanzu https://vmware-tanzu.github.io/helm-charts
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo add grafana https://grafana.github.io/helm-charts
 helm repo add jetstack https://charts.jetstack.io
+helm repo add kyverno https://kyverno.github.io/kyverno/
 helm repo update
 
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
@@ -77,5 +78,10 @@ helm upgrade --install loki grafana/loki -n monitoring \
   -f k8s/platform/loki-values.yaml --wait --timeout 5m
 helm upgrade --install promtail grafana/promtail -n monitoring \
   --set config.clients[0].url=http://loki:3100/loki/api/v1/push --wait --timeout 5m
+
+helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace --wait --timeout 5m
+kubectl apply -f k8s/platform/kyverno-policies.yaml
+
+helm upgrade --install blackbox-exporter prometheus-community/prometheus-blackbox-exporter -n monitoring -f k8s/platform/blackbox-values.yaml --wait --timeout 5m
 
 echo "platform done"

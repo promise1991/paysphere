@@ -22,12 +22,12 @@ jobs:
       matrix:
         service: [auth-service, wallet-service, transaction-service, notification-service, api-gateway, frontend]
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
         with:
           role-to-assume: arn:aws:iam::067079290351:role/github-actions-paysphere-deploy
           aws-region: ${{ env.AWS_REGION }}
-      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
       - name: Build and push
         run: |
           if [ "${{ matrix.service }}" = "frontend" ]; then CTX=frontend; else CTX=services/${{ matrix.service }}; fi
@@ -38,15 +38,15 @@ jobs:
     needs: build-push
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
         with:
           role-to-assume: arn:aws:iam::067079290351:role/github-actions-paysphere-deploy
           aws-region: ${{ env.AWS_REGION }}
       - name: Kubeconfig
         run: aws eks update-kubeconfig --name paysphere-eks --region $AWS_REGION
       - name: Ensure namespace
-        run: kubectl create namespace payspherens --dry-run=client -o yaml | kubectl apply -f -
+        run: kubectl apply -f k8s/platform/namespace.yaml
       - name: Helm deploy
         run: |
           helm upgrade --install paysphere helm/paysphere -n payspherens \
@@ -55,3 +55,14 @@ jobs:
             --wait --timeout 5m
       - name: Verify
         run: kubectl get pods,ingress -n payspherens
+      - name: Smoke test
+        run: |
+          kubectl rollout status deployment/frontend -n payspherens --timeout=120s
+          kubectl port-forward svc/frontend 18080:8080 -n payspherens &
+          sleep 5
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/)
+          echo "smoke HTTP $code"
+          test "$code" = "200"
+      - name: Rollback on failure
+        if: failure()
+        run: helm rollback paysphere -n payspherens || true
