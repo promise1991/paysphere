@@ -56,13 +56,13 @@ helm upgrade --install velero vmware-tanzu/velero -n velero --create-namespace \
   --set-file credentials.secretContents.cloud=/dev/null \
   --set credentials.useSecret=false \
   --set serviceAccount.server.annotations."eks\.amazonaws\.com/role-arn"="$VELERO_ROLE_ARN" \
-  --set configuration.backupStorageLocation[0].provider=【entity-aws¦canonical_name=AWS】 \
+  --set configuration.backupStorageLocation[0].provider=aws \
   --set configuration.backupStorageLocation[0].bucket="$VELERO_BUCKET" \
   --set configuration.backupStorageLocation[0].config.region="$AWS_REGION" \
-  --set configuration.volumeSnapshotLocation[0].provider=【entity-aws¦canonical_name=AWS】 \
+  --set configuration.volumeSnapshotLocation[0].provider=aws \
   --set configuration.volumeSnapshotLocation[0].config.region="$AWS_REGION" \
-  --set initContainers[0].name=velero-plugin-for-【entity-aws¦canonical_name=AWS】 \
-  --set initContainers[0].image=velero/velero-plugin-for-【entity-aws¦canonical_name=AWS】:v1.11.0 \
+  --set initContainers[0].name=velero-plugin-for-aws \
+  --set initContainers[0].image=velero/velero-plugin-for-aws:v1.11.0 \
   --set initContainers[0].volumeMounts[0].mountPath=/target \
   --set initContainers[0].volumeMounts[0].name=plugins \
   --set schedules.daily.schedule="0 2 * * *" \
